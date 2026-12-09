@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Checkbox, Input, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { IconLock, IconPlus, IconRefresh, IconUnlock } from '@douyinfe/semi-icons';
-import { Field, PageCard, SectionHeader, TwoCol } from '@/ui/widgets';
+import { Field, PageCard, SectionHeader, SegmentedControl, TwoCol } from '@/ui/widgets';
 import { ubus } from '@/services/deviceUbus';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCellularStream } from '@/modules/cellular/stream';
@@ -293,7 +293,7 @@ const Settings: React.FC = () => {
                 {apply ? '解除并重新驻留' : '解除锁定'}
               </Button>
             ) : null}
-            <Link to="/engineering?to=scan" className="engineering-link">扫小区</Link>
+            <Link to="/engineering?to=scan" className="scan-shortcut-link">扫小区</Link>
             <Button size="small" icon={<IconRefresh />} loading={loading} onClick={() => void load().catch((error) => Toast.error(pickError(error)))}>
               刷新
             </Button>
@@ -557,23 +557,21 @@ const Settings: React.FC = () => {
           <div className="manual-entry-box" id="manual-cell" ref={manualEntry}>
             <div className="manual-row">
               <Field label="制式">
-                <div className="segmented-control" role="radiogroup" aria-label="选择制式">
-                  {(['NR', 'LTE'] as Rat[]).map((rat) => (
-                    <button
-                      type="button"
-                      key={rat}
-                      className={`segmented-btn${manual.rat === rat ? ' is-active' : ''}`}
-                      onClick={() => setManual({ ...manual, rat })}
-                    >
-                      {rat}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  ariaLabel="选择制式"
+                  value={manual.rat}
+                  onChange={(rat) => setManual({ ...manual, rat })}
+                  options={[
+                    { value: 'NR' as Rat, label: 'NR' },
+                    { value: 'LTE' as Rat, label: 'LTE' },
+                  ]}
+                />
               </Field>
               <Field label="ARFCN 频点" hint={`范围 1 ~ ${LIMIT[manual.rat].arfcn}`}>
                 <Input
                   value={manual.arfcn}
                   onChange={(value) => setManual({ ...manual, arfcn: value })}
+                  onEnterPress={addManual}
                   placeholder="例如 627264"
                 />
               </Field>
@@ -581,6 +579,7 @@ const Settings: React.FC = () => {
                 <Input
                   value={manual.pci}
                   onChange={(value) => setManual({ ...manual, pci: value })}
+                  onEnterPress={addManual}
                   placeholder="例如 391"
                 />
               </Field>

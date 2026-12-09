@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { EMPTY_STROKE, type Tone, toneClass, toneColor } from './tokens';
 
 // 轻量 SVG 图表，零依赖，专为路由器端实时遥测优化。
@@ -104,6 +104,8 @@ export const Sparkline: React.FC<SparklineProps> = ({
   className,
 }) => {
   const gradientId = useId();
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const scrubbingRef = useRef(false);
   const allValues = series.flatMap((s) => s.values);
 
   if (allValues.length === 0) {
@@ -129,29 +131,81 @@ export const Sparkline: React.FC<SparklineProps> = ({
     }));
 
   const formatSeries = (s: Series, v: number) => (s.format ? s.format(v) : format(v));
+  const maxLen = Math.max(...series.map((s) => s.values.length));
+  const activeIdx = hoverIdx !== null && hoverIdx < maxLen ? hoverIdx : null;
+  const activeX = activeIdx !== null ? (maxLen > 1 ? activeIdx * (VIEW_W / (maxLen - 1)) : VIEW_W) : null;
+
+  const updateScrubFromPointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (maxLen < 2) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    setHoverIdx(Math.round(ratio * (maxLen - 1)));
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (maxLen < 2) return;
+    scrubbingRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    updateScrubFromPointer(event);
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (maxLen < 2) return;
+    if (event.pointerType === 'mouse' || scrubbingRef.current) {
+      updateScrubFromPointer(event);
+    }
+  };
+
+  const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!scrubbingRef.current) return;
+    scrubbingRef.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (event.pointerType !== 'mouse') {
+      setHoverIdx(null);
+    }
+  };
 
   return (
     <div className={`sparkline ${fill ? 'sparkline--fill' : ''} ${className || ''}`}>
       {showLegend ? (
         <div className="sparkline-legend">
-          {series.map((s) => (
-            <span className="sparkline-legend-item" key={s.label}>
-              <i
-                className={
-                  s.dashed
-                    ? 'sparkline-legend-swatch sparkline-legend-swatch--dashed'
-                    : 'sparkline-legend-swatch'
-                }
-                style={seriesVar(s)}
-              />
-              <span className="sparkline-legend-name">{s.label}</span>
-              <b>{s.values.length ? formatSeries(s, s.values[s.values.length - 1]) : '—'}</b>
-            </span>
-          ))}
+          {series.map((s) => {
+            const idx = activeIdx !== null && activeIdx < s.values.length ? activeIdx : s.values.length - 1;
+            return (
+              <span className="sparkline-legend-item" key={s.label}>
+                <i
+                  className={
+                    s.dashed
+                      ? 'sparkline-legend-swatch sparkline-legend-swatch--dashed'
+                      : 'sparkline-legend-swatch'
+                  }
+                  style={seriesVar(s)}
+                />
+                <span className="sparkline-legend-name">{s.label}</span>
+                <b>{s.values.length && idx >= 0 ? formatSeries(s, s.values[idx]) : '—'}</b>
+              </span>
+            );
+          })}
+          {activeIdx !== null ? (
+            <span className="sparkline-scrub-tag">采样 #{activeIdx + 1}/{maxLen}</span>
+          ) : null}
         </div>
       ) : null}
 
-      <div className="sparkline-canvas" style={fill ? { minHeight: height } : { height }}>
+      <div
+        className={`sparkline-canvas${maxLen >= 2 ? ' sparkline-canvas--interactive' : ''}`}
+        style={fill ? { minHeight: height } : { height }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse' && !scrubbingRef.current) setHoverIdx(null);
+        }}
+      >
         <svg
           className="sparkline-svg"
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
@@ -204,16 +258,36 @@ export const Sparkline: React.FC<SparklineProps> = ({
               </g>
             );
           })}
+
+          {activeX !== null ? (
+            <line
+              className="chart-hover-line"
+              x1={activeX}
+              x2={activeX}
+              y1="0"
+              y2={VIEW_H}
+              vectorEffect="non-scaling-stroke"
+            />
+          ) : null}
         </svg>
+
+        {!independentScale ? (
+          <div className="sparkline-bounds" aria-hidden="true">
+            <span className="sparkline-bound">{format(shared.min + shared.span)}</span>
+            <span className="sparkline-bound">{format(shared.min)}</span>
+          </div>
+        ) : null}
 
         {series.map((s, i) => {
           if (s.values.length === 0) return null;
-          const yPct = (yOf(s.values[s.values.length - 1], scales[i]) / VIEW_H) * 100;
+          const idx = activeIdx !== null && activeIdx < s.values.length ? activeIdx : s.values.length - 1;
+          const xPct = s.values.length > 1 ? (idx / (s.values.length - 1)) * 100 : 100;
+          const yPct = (yOf(s.values[idx], scales[i]) / VIEW_H) * 100;
           return (
             <span
               key={`dot-${s.label}`}
-              className="sparkline-dot"
-              style={{ ...seriesVar(s), top: `${yPct}%` }}
+              className={`sparkline-dot${activeIdx !== null ? ' sparkline-dot--active' : ''}`}
+              style={{ ...seriesVar(s), left: `${xPct}%`, top: `${yPct}%` }}
               aria-hidden="true"
             />
           );

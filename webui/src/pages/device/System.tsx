@@ -132,7 +132,7 @@ const System: React.FC = () => {
         />
         <Metric
           tile
-          size="md"
+          size="sm"
           icon={<IconActivity size="small" />}
           label="平均负载"
           value={load || '—'}
@@ -153,8 +153,8 @@ const System: React.FC = () => {
               { label: '主机名', value: board.hostname || '—' },
               { label: '设备型号', value: board.model || 'DWR-BE7200G' },
               { label: '发行版', value: board.release?.distribution || 'ImmortalWrt' },
-              { label: '固件版本', value: board.release?.description || board.release?.version || '—' },
-              { label: '内核版本', value: board.kernel || '—' },
+              { label: '固件版本', value: board.release?.description || board.release?.version || '—', copy: true },
+              { label: '内核版本', value: board.kernel || '—', copy: true },
             ]}
           />
           <div className="card-divider" />

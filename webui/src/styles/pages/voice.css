@@ -4,10 +4,10 @@
   display: flex;
   align-items: center;
   gap: var(--space-3-5);
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-5);
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
 }
 
 .voice-stage.is-talking {
@@ -66,33 +66,36 @@
 .dial-pad {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2-5);
+  gap: var(--space-3);
 }
 
 .dial-key-btn {
   display: flex;
-  height: 54px;
+  height: 58px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-0-5);
   padding: 0;
   font: inherit;
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-card);
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), transform var(--duration-instant) var(--ease-standard);
+  transition: background-color var(--duration-fast) var(--ease-fluid), border-color var(--duration-fast) var(--ease-fluid), box-shadow var(--duration-fast) var(--ease-fluid), transform var(--duration-instant) var(--ease-fluid);
 }
 
 .dial-key-btn:hover:not(:disabled) {
-  background: var(--color-surface-subtle);
+  background: var(--color-surface);
   border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
 }
 
 .dial-key-btn:active:not(:disabled) {
   background: var(--color-surface-muted);
-  transform: scale(0.98);
+  transform: scale(0.94);
 }
 
 .dial-key-btn:disabled {
@@ -138,10 +141,25 @@
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
+  background: var(--color-material-elevated);
+  backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
   border: 1px solid color-mix(in srgb, var(--color-danger) 30%, var(--color-border));
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-raised);
+  animation: confirm-slide-up var(--duration-base) var(--ease-fluid);
+}
+
+@keyframes confirm-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .confirm-bar-text {

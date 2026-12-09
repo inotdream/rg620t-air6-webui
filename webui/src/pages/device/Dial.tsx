@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Space, Table, Tag, Toast, Typography } from '@douyinfe/semi-ui';
-import { IconClock, IconGlobeStroke, IconLink, IconRefresh } from '@douyinfe/semi-icons';
+import { IconClock, IconGlobeStroke, IconLink, IconRefresh, IconServer } from '@douyinfe/semi-icons';
 import { Kv, Metric, PageCard, TwoCol } from '@/ui/widgets';
 import { ubus } from '@/services/deviceUbus';
 import { TAG_COLOR } from '@/ui/tokens';
@@ -177,6 +177,7 @@ const Dial: React.FC = () => {
         <Metric
           tile
           size="md"
+          icon={<IconServer size="small" />}
           label="物理设备"
           value={cellular?.device || cellular?.l3_device || '—'}
           hint="底层数据通道设备"
@@ -185,6 +186,7 @@ const Dial: React.FC = () => {
         <Metric
           tile
           size="md"
+          icon={<IconGlobeStroke size="small" />}
           label="拨号协议"
           value={cellular?.proto || '—'}
           hint="重拨不影响局域网连接"
@@ -209,10 +211,10 @@ const Dial: React.FC = () => {
               layout="rows"
               items={[
                 { label: '逻辑接口', value: cellular.interface },
-                { label: 'IPv4 地址', value: cellular['ipv4-address']?.map((i) => i.address).join(', ') || '—' },
-                { label: 'IPv6 地址', value: cellular['ipv6-address']?.map((i) => i.address).join(', ') || '—' },
-                { label: 'DNS 服务器', value: cellular['dns-server']?.join(', ') || '—' },
-                { label: '默认网关', value: cellular.route?.find((r) => r.target === '0.0.0.0')?.nexthop || '—' },
+                { label: 'IPv4 地址', value: cellular['ipv4-address']?.map((i) => i.address).join(', ') || '—', copy: true },
+                { label: 'IPv6 地址', value: cellular['ipv6-address']?.map((i) => i.address).join(', ') || '—', copy: true },
+                { label: 'DNS 服务器', value: cellular['dns-server']?.join(', ') || '—', copy: true },
+                { label: '默认网关', value: cellular.route?.find((r) => r.target === '0.0.0.0')?.nexthop || '—', copy: true },
               ]}
             />
           ) : (
@@ -238,9 +240,9 @@ const Dial: React.FC = () => {
               layout="rows"
               items={[
                 { label: '逻辑接口', value: lan.interface },
-                { label: 'IPv4 地址', value: lan['ipv4-address']?.map((i) => i.address).join(', ') || '—' },
+                { label: 'IPv4 地址', value: lan['ipv4-address']?.map((i) => i.address).join(', ') || '—', copy: true },
                 { label: '网桥设备', value: lan.device || '—' },
-                { label: 'DNS 服务器', value: lan['dns-server']?.join(', ') || '—' },
+                { label: 'DNS 服务器', value: lan['dns-server']?.join(', ') || '—', copy: true },
               ]}
             />
           ) : (

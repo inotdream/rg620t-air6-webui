@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Input, Tag, Toast, Typography } from '@douyinfe/semi-ui';
-import { IconPhone, IconRefresh } from '@douyinfe/semi-icons';
+import { IconGlobeStroke, IconPhone, IconRefresh, IconServer, IconSignal } from '@douyinfe/semi-icons';
 import { Metric, PageCard, TwoCol } from '@/ui/widgets';
 import { TAG_COLOR } from '@/ui/tokens';
 import { ubus } from '@/services/deviceUbus';
@@ -135,6 +135,15 @@ const Voice: React.FC = () => {
     if (status?.ok && (!audioAvailable || status.read_only)) clearVoiceIntent();
   }, [status, audioAvailable]);
 
+  useEffect(() => {
+    if (!pending) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPending(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pending]);
+
   const act = async (name: string, method: string, params: Record<string, unknown>, okText: string, voiceTarget?: VoiceTarget) => {
     if (name === 'dtmf') { if (keyPending.current) return; keyPending.current = true; }
     const audioIntent = voiceTarget && audioAvailable && !status?.read_only ? prepareVoiceAudio(voiceTarget) : undefined;
@@ -210,6 +219,7 @@ const Voice: React.FC = () => {
         <Metric
           tile
           size="sm"
+          icon={<IconServer size="small" />}
           label="SIM 卡"
           value={checks.sim === 'ready' ? '已就绪' : checks.sim || '未知'}
           tone={checks.sim === 'ready' ? 'success' : 'danger'}
@@ -218,6 +228,7 @@ const Voice: React.FC = () => {
         <Metric
           tile
           size="sm"
+          icon={<IconSignal size="small" />}
           label="射频状态"
           value={checks.radio ? '已开启' : '已关闭'}
           tone={checks.radio ? 'success' : 'danger'}
@@ -226,6 +237,7 @@ const Voice: React.FC = () => {
         <Metric
           tile
           size="sm"
+          icon={<IconGlobeStroke size="small" />}
           label="IMS 注册"
           value={checks.ims ? '已注册' : '未注册'}
           tone={checks.ims ? 'success' : 'warning'}
@@ -235,6 +247,7 @@ const Voice: React.FC = () => {
         <Metric
           tile
           size="sm"
+          icon={<IconPhone size="small" />}
           label="当前通话"
           value={statusText}
           tone={talking ? 'success' : ringing ? 'warning' : undefined}

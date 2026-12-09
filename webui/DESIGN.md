@@ -20,7 +20,7 @@ description: 5G CPE 本机管理界面的设计与前端规范（后续开发一
 3. **参数层**：键值网格（`Kv`）与表格，回答「具体是多少」。
 
 **Key Characteristics:**
-- 冷灰背景 + 白色卡片，卡片之间靠留白与 1px 边框分层，不靠重阴影。
+- Apple 分组中性灰背景 + 白色卡片（暗色为三层深灰高程），卡片之间靠留白、1px 细分隔线与克制微阴影分层。
 - 一个强调色（蓝）：只用于主操作、当前选中、链接与焦点。
 - 状态色（绿/橙/红）只表达好坏，同一数值在所有页面同色（分档逻辑集中在 `modules/cellular/grade.ts`）。
 - 数字一律等宽数字（`font-variant-numeric: tabular-nums`），实时刷新时不跳动。
@@ -74,7 +74,7 @@ description: 5G CPE 本机管理界面的设计与前端规范（后续开发一
 
 - 字重只用四档：`regular` 正文、`medium` 标签与导航、`semibold` 标题与数值、`bold` 仪表中心数与徽章。
 - 行高：`tight` 大数值、`snug` 标题与键值、`normal` 正文（默认）、`relaxed` 说明段落。
-- 字距：`--letter-spacing-tight` 大数值、`snug` 标题、`wide` 小号大写/英文徽标、`wider` 拨号键字母。
+- 字距（光学尺寸阶梯）：`--letter-spacing-display` 特大 KPI 数值、`--letter-spacing-tight` 大数值、`--letter-spacing-snug` 标题、`--letter-spacing-normal` 正文、`--letter-spacing-micro` 小号标签与提示、`--letter-spacing-wide` 小号大写/英文徽标、`--letter-spacing-wider` 拨号键字母。全局开启 `font-optical-sizing: auto`。
 
 ### Named Rules
 **The No Eyebrow Rule.** 标题上方不放小字「眉标」。标题自己承担层级，补充信息放标题下方的 hint。
@@ -89,22 +89,27 @@ description: 5G CPE 本机管理界面的设计与前端规范（后续开发一
 - **窄屏短信**：先显示会话列表，进入对话后单独显示消息与回复框，并保留返回入口。消息区自己滚动；回复框用 `--font-size-lg`，桌面继续并排显示列表和对话。
 - **断点只允许**：1180 / 960 / 767 / 520 / 360（`max-width`，含该值）。TS 侧用 `maxWidth('sm')`（`src/ui/tokens.ts`），CSS 侧由 lint 校验。
 
-## Elevation & Depth
+## Elevation, Materials & Motion
 
-以**色阶分层 + 1px 边框**为主，阴影极轻。每个元素只声明一种高度：
-- `--shadow-card`：卡片、KPI、载波卡（配合 1px 边框，几乎不可见，只是去掉「贴纸感」）。
-- `--shadow-control`：分段控件选中块这类小控件抬起。
-- `--shadow-raised`：弹窗、浮层、确认条（不再叠加边框阴影）。
-- `--shadow-drawer`：移动端抽屉。
-- 状态点光晕：`box-shadow: 0 0 0 var(--halo-sm) color-mix(...)`。
+以**色阶分层 + 1px 边框 + 半透明浮动材质**表达层级（参考 Apple Fluid Interfaces）：
+- **浮动材质**：顶栏、侧栏、弹窗、确认条、Toast 采用 `--color-material-chrome` / `--color-material-sider` / `--color-material-elevated` 配合 `backdrop-filter: blur()` 与迎光微亮边缘 `--color-material-edge`（内容在顶栏下滚动透出，禁止两层浅毛玻璃直接叠加）。在 `prefers-reduced-transparency: reduce` 与 `prefers-contrast: more` 下自动回退为实底。
+- **阴影**：每个元素只声明一种高度：
+  - `--shadow-card`：卡片、KPI、载波卡（配合 1px 边框，几乎不可见，只是去掉「贴纸感」）。
+  - `--shadow-card-hover`：可交互卡片、KPI 瓦片、载波卡与拨号键的悬停轻抬起。
+  - `--shadow-control`：分段控件滑块、导航选中胶囊这类小控件抬起。
+  - `--shadow-chrome`：半透明浮动顶栏底部柔和过渡阴影。
+  - `--shadow-raised`：弹窗、浮层、确认条（不再叠加边框阴影）。
+  - `--shadow-drawer`：移动端抽屉。
+  - 状态点光晕：`box-shadow: 0 0 0 var(--halo-sm) color-mix(...)`。
+- **流体物理与交互**：手势与连续状态切换（移动端抽屉、导航选中胶囊、`SegmentedControl`）由 `src/ui/fluid.ts` 的零依赖物理弹簧驱动（临界阻尼 `damping: 1.0` 为默认，带手势动量的抽屉使用 `damping: 0.86` + 动量投影 `project()` + 软边界 `rubberband()`）。所有按钮与交互行在 pointer-down 即刻响应（`--duration-instant`），并在 `prefers-reduced-motion: reduce` 下平滑降级为柔和交叉淡入淡出。
 
 ### Named Rules
 **The Flat Card Rule.** 卡片不加大面积柔光阴影；需要更强层级时换更深的表面 token，而不是加阴影。
 
 ## Shapes
 
-- 圆角阶梯：`--radius-xs` 4（小标记）· `--radius-sm` 6（制式胶囊、Tag、图标底座）· `--radius-md` 8（按钮、输入框、导航项、芯片）· `--radius-lg` 10（卡内小面板、图表区、状态盒）· `--radius-xl` 14（卡片、KPI、会话面板）· `--radius-2xl` 16（弹窗、登录卡）· `--radius-full`（胶囊、圆点）。
-- 嵌套圆角满足「外圆角 = 内圆角 + 内边距」，例如分段控件 8 = 6 + 2。
+- 圆角阶梯：`--radius-xs` 5（小标记）· `--radius-sm` 7（制式胶囊、Tag、图标底座）· `--radius-md` 10（按钮、输入框、导航项、芯片）· `--radius-lg` 12（卡内小面板、图表区、状态盒）· `--radius-xl` 16（卡片、KPI、会话面板）· `--radius-2xl` 20（弹窗、登录卡）· `--radius-full`（胶囊、圆点）。
+- 嵌套圆角满足「外圆角 = 内圆角 + 内边距」，例如分段控件 10 ≈ 7 + 2。
 - 控件高度：`--control-h-xs` 26（只读芯片、待提交芯片）· `--control-h-sm` 30（工具栏胶囊、状态徽标、频段芯片）· `--control-h-md` 32（与 Semi 默认输入框同高）。
 
 ## Components
@@ -127,10 +132,10 @@ description: 5G CPE 本机管理界面的设计与前端规范（后续开发一
 - `unit` 单独传，保持小一号、三级文字；`badge` 放状态 Tag；`hint` 放一行补充（会省略号截断，最重要的信息放前面）。
 
 ### 键值 `Kv`
-- `layout="grid"`（默认，2–4 列）用于短值参数；`layout="rows"` 用于长值（地址、版本号），标签左、值右，行间细分隔线。
+- `layout="grid"`（默认，2–4 列）用于短值参数；`layout="rows"` 用于长值（地址、版本号），标签左、值右，行间细分隔线；长标识（IP、小区 ID、固件版本等）支持 `copy` 一键复制。
 
 ### 图表
-- `Sparkline`：序列用 `tone`；两条线同图必须 `dashed` 区分；量纲不同（dBm 与 dB）必须 `independentScale`；需要撑满卡片高度时用 `fill`。
+- `Sparkline`：序列用 `tone`；两条线同图必须 `dashed` 区分；量纲不同（dBm 与 dB）必须 `independentScale`；需要撑满卡片高度时用 `fill`；支持悬停回看历史采样点与同量纲量程标尺。
 - `QualityBar` / `RingGauge`：颜色用 `tone`，由分档函数给出，不让组件按量程比例自行猜。
 
 ### 标签 Tag

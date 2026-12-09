@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Banner,
   Button,
@@ -8,10 +8,75 @@ import {
   Space,
   Switch,
   Tag,
+  Toast,
+  Tooltip,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconRefresh } from '@douyinfe/semi-icons';
+import { IconCopy, IconRefresh, IconTick } from '@douyinfe/semi-icons';
 import { type Tone, toneClass } from './tokens';
+import { SPRING_SNAPPY, SpringValue } from './fluid';
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to legacy execCommand fallback on plain HTTP LAN origins.
+  }
+  try {
+    const el = document.createElement('textarea');
+    el.value = text;
+    el.setAttribute('readonly', '');
+    el.style.position = 'fixed';
+    el.style.opacity = '0';
+    document.body.appendChild(el);
+    el.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(el);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export const CopyButton: React.FC<{
+  text: string;
+  label?: string;
+  className?: string;
+}> = ({ text, label = '复制', className }) => {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number>();
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const handleCopy = async (event: React.MouseEvent) => {
+    event.stopPropagation();
+    const ok = await copyText(text);
+    if (!ok) {
+      Toast.warning('当前浏览器不支持自动复制，请手动选中复制');
+      return;
+    }
+    setCopied(true);
+    Toast.success({ content: '已复制到剪贴板', duration: 1.5 });
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <Tooltip content={copied ? '已复制' : label}>
+      <button
+        type="button"
+        className={joinClassNames('copy-btn', copied && 'is-copied', className)}
+        aria-label={label}
+        onClick={handleCopy}
+      >
+        {copied ? <IconTick size="small" /> : <IconCopy size="small" />}
+      </button>
+    </Tooltip>
+  );
+};
 
 const joinClassNames = (...names: Array<string | false | null | undefined>) =>
   names.filter(Boolean).join(' ');
@@ -120,7 +185,7 @@ export const Metric: React.FC<{
 );
 
 export const Kv: React.FC<{
-  items: Array<{ label: string; value: React.ReactNode }>;
+  items: Array<{ label: string; value: React.ReactNode; copy?: string | boolean }>;
   columns?: 1 | 2 | 3 | 4;
   dense?: boolean;
   /** rows：标签左、值右的一行一项，适合长值（地址、版本号） */
@@ -133,12 +198,24 @@ export const Kv: React.FC<{
       dense && 'kv-grid--dense',
     )}
   >
-    {items.map((item) => (
-      <div className="kv-item" key={item.label}>
-        <div className="kv-label">{item.label}</div>
-        <div className="kv-value">{item.value ?? '—'}</div>
-      </div>
-    ))}
+    {items.map((item) => {
+      const copyStr =
+        typeof item.copy === 'string'
+          ? item.copy
+          : item.copy && (typeof item.value === 'string' || typeof item.value === 'number')
+            ? String(item.value)
+            : '';
+      const canCopy = Boolean(copyStr && copyStr !== '—' && copyStr !== '未上报' && copyStr !== '未读到');
+      return (
+        <div className="kv-item" key={item.label}>
+          <div className="kv-label">{item.label}</div>
+          <div className="kv-value">
+            <span className="kv-value-text">{item.value ?? '—'}</span>
+            {canCopy ? <CopyButton text={copyStr} label={`复制${item.label}`} /> : null}
+          </div>
+        </div>
+      );
+    })}
   </div>
 );
 
@@ -197,6 +274,106 @@ export const Field: React.FC<{
     {hint ? <div className="field-hint">{hint}</div> : null}
   </div>
 );
+
+export function SegmentedControl<T extends string>({
+  options,
+  value,
+  onChange,
+  disabled,
+  ariaLabel,
+  className,
+}: {
+  options: ReadonlyArray<{ value: T; label: React.ReactNode }>;
+  value: T;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  ariaLabel: string;
+  className?: string;
+}) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLDivElement>(null);
+  const springX = useRef<SpringValue | null>(null);
+  const springW = useRef<SpringValue | null>(null);
+  const initialized = useRef(false);
+  const [ready, setReady] = useState(false);
+
+  useLayoutEffect(() => {
+    const group = groupRef.current;
+    const indicator = indicatorRef.current;
+    if (!group || !indicator) return;
+
+    const paint = () => {
+      const x = springX.current?.value ?? 0;
+      const w = springW.current?.value ?? 0;
+      indicator.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      indicator.style.width = `${w.toFixed(2)}px`;
+    };
+
+    if (!springX.current) {
+      springX.current = new SpringValue(0, paint, SPRING_SNAPPY);
+      springW.current = new SpringValue(0, paint, SPRING_SNAPPY);
+    }
+
+    const sync = (immediate: boolean) => {
+      const active = group.querySelector<HTMLElement>('.segmented-btn.is-active');
+      if (!active) return;
+      const targetX = active.offsetLeft;
+      const targetW = active.offsetWidth;
+      if (immediate || !initialized.current) {
+        springX.current?.jump(targetX);
+        springW.current?.jump(targetW);
+        initialized.current = true;
+        setReady(true);
+      } else {
+        springX.current?.animateTo(targetX);
+        springW.current?.animateTo(targetW);
+      }
+    };
+
+    sync(!initialized.current);
+    const onResize = () => sync(true);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [value, options.length]);
+
+  useEffect(() => {
+    return () => {
+      springX.current?.stop();
+      springW.current?.stop();
+    };
+  }, []);
+
+  return (
+    <div
+      ref={groupRef}
+      className={joinClassNames('segmented-control', ready && 'segmented-control--fluid', className)}
+      role="radiogroup"
+      aria-label={ariaLabel}
+    >
+      <div
+        ref={indicatorRef}
+        className={joinClassNames('segmented-indicator', ready && 'is-ready')}
+        aria-hidden="true"
+      />
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            type="button"
+            key={opt.value}
+            role="radio"
+            aria-checked={active}
+            disabled={disabled}
+            className={joinClassNames('segmented-btn', active && 'is-active')}
+            onClick={() => onChange(opt.value)}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export const ConfigSelect: React.FC<{
   label: string;

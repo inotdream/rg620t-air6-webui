@@ -39,6 +39,64 @@
   gap: var(--space-3-5);
 }
 
+/* 射频底层遥测快览条（RSSI / TA / CQI / TDD） */
+.rf-telemetry-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.rf-telemetry-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-3);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.rf-telemetry-chip span {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.rf-telemetry-chip b {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 5G NSA 双连接时的 NR / LTE 锚点对照条 */
+.rf-dual-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2-5);
+  margin-top: var(--space-3);
+}
+
+.rf-dual-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.rf-dual-item b {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
 .throughput-card-body {
   display: flex;
   min-height: 0;
@@ -49,7 +107,7 @@
 .carrier-grid {
   display: grid;
   min-width: 0;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: var(--layout-gap);
 }
 
@@ -57,12 +115,19 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3-5);
   padding: var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-fast) var(--ease-fluid), box-shadow var(--duration-fast) var(--ease-fluid), transform var(--duration-fast) var(--ease-fluid);
+}
+
+.carrier-card:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
 }
 
 .carrier-card--primary {
@@ -75,6 +140,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .carrier-band-group {
@@ -108,6 +174,9 @@
 }
 
 .carrier-role {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
   color: var(--color-text-primary);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
@@ -119,33 +188,79 @@
   font-variant-numeric: tabular-nums;
 }
 
-.carrier-tput-bar {
+.carrier-link-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  padding: var(--space-2-5) var(--space-3-5);
+  gap: var(--space-2-5);
+}
+
+.carrier-link-box {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2-5) var(--space-3);
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
-.carrier-tput-bar > div {
+.carrier-link-head {
   display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--space-0-5);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
-.carrier-tput-label {
-  color: var(--color-text-tertiary);
+.carrier-link-dir {
   font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
-.carrier-tput-bar b {
+.carrier-link-rate {
   color: var(--color-text-primary);
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
+}
+
+.carrier-link-meta {
+  overflow: hidden;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.carrier-beam-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-4);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.carrier-beam-summary b {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* 驻留标识与核心网参数 3 栏分组 */
+.rf-params-grid {
+  display: grid;
+  min-width: 0;
+  align-items: stretch;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--layout-gap);
+}
+
+.rf-params-grid > .page-card.semi-card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
 }
 
 .neighbor-hint-badge {
@@ -187,13 +302,19 @@
 .neighbor-row {
   padding: var(--space-2-5) var(--space-3);
   font-size: var(--font-size-sm);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard);
+  transition: background-color var(--duration-fast) var(--ease-fluid), border-color var(--duration-fast) var(--ease-fluid), transform var(--duration-instant) var(--ease-fluid);
+}
+
+.neighbor-row:active {
+  transform: scale(0.992);
 }
 
 .neighbor-row:hover {
   background: var(--color-surface-subtle);
+  border-color: var(--color-border);
 }
 
 .neighbor-row:focus-visible {
@@ -203,10 +324,19 @@
 
 .neighbor-row.is-serving {
   background: var(--color-accent-tint);
+  border-color: var(--color-accent-border-soft);
 }
 
 .neighbor-row.is-serving:hover {
   background: var(--color-accent-tint-strong);
+  border-color: var(--color-accent-border);
+}
+
+.neighbor-mobile-label {
+  display: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-medium);
 }
 
 .neighbor-rat {
@@ -290,6 +420,24 @@
   line-height: var(--line-height-normal);
   background: var(--color-accent);
   border-radius: var(--radius-xs);
+}
+
+.neighbor-delta {
+  flex: 0 0 auto;
+  padding: var(--space-0-5) var(--space-1-5);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-2xs);
+  font-style: normal;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-normal);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-xs);
+}
+
+.neighbor-delta.is-stronger {
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-surface));
 }
 
 .neighbor-cell-empty {
@@ -397,6 +545,12 @@
   flex-wrap: wrap;
 }
 
+@media (max-width: 1180px) {
+  .rf-params-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
   .neighbor-head,
   .neighbor-row {
@@ -415,15 +569,26 @@
     gap: var(--space-4);
   }
 
+  .rf-dual-strip,
+  .rf-params-grid {
+    grid-template-columns: 1fr;
+  }
+
   .neighbor-head {
     display: none;
   }
 
   .neighbor-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     row-gap: var(--space-2);
     padding: var(--space-3);
     border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  .neighbor-mobile-label {
+    display: block;
+    margin-bottom: var(--space-0-5);
   }
 
   .neighbor-list {
@@ -431,7 +596,7 @@
   }
 
   .neighbor-cell {
-    grid-column: span 2;
+    grid-column: 1 / -1;
   }
 
   .neighbor-bar {
@@ -440,10 +605,8 @@
 }
 
 @media (max-width: 520px) {
-  .lock-modal-metrics {
-    grid-template-columns: 1fr;
-  }
-
+  .lock-modal-metrics,
+  .carrier-link-grid,
   .carrier-grid {
     grid-template-columns: 1fr;
   }

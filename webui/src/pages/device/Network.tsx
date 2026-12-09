@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Progress, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import {
   IconArrowDown,
@@ -10,7 +10,7 @@ import {
   IconSignal,
 } from '@douyinfe/semi-icons';
 import { useBeams, BeamDetails, beamLabel, beamPower } from '@/modules/cellular/BeamDetails';
-import { AutoRefresh, Kv, Metric, PageCard, SectionHeader } from '@/ui/widgets';
+import { AutoRefresh, Kv, Metric, PageCard, SectionHeader, SegmentedControl } from '@/ui/widgets';
 import { QualityBar, RingGauge, Sparkline } from '@/ui/charts';
 import { SIGNAL_RSRP_RANGE } from '@/modem/parse';
 import { ubus } from '@/services/deviceUbus';
@@ -27,6 +27,8 @@ import {
 type SessionQos = { ok?: boolean; error?: string; kind?: '5QI' | 'QCI' | ''; sessions?: Array<{
   cid: number; apn: string; role: 'ims' | 'data'; classes: number[];
 }> };
+
+type NeighborFilter = 'ALL' | 'NR' | 'LTE';
 
 const OPERATORS: Record<string, string> = {
   '46000': '中国移动',
@@ -63,6 +65,23 @@ const bytes = (value?: number) => {
   return `${size.toFixed(unit > 1 ? 2 : 0)} ${units[unit]}`;
 };
 
+/** 解析载波带宽字符串（如 "100" / "100MHz"）为 MHz 数值 */
+const parseBwMhz = (bw?: string | null) => {
+  if (!bw) return 0;
+  const match = String(bw).match(/\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : 0;
+};
+
+const formatModulation = (link?: CarrierLink | null) => {
+  if (!link) return '—';
+  const parts = [
+    link.layers ? `${link.layers}L MIMO` : '',
+    link.modulation || '',
+    link.mcs != null ? `MCS ${link.mcs}` : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : '—';
+};
+
 const Network: React.FC = () => {
   const [data, setData] = useState<Overview | null>(null);
   const [beamSample,requestBeams]=useState(0);
@@ -76,6 +95,7 @@ const Network: React.FC = () => {
   const [traffic, setTraffic] = useState<{ rx?: number; tx?: number; iface?: string; speed?: string }>({});
   const [qos, setQos] = useState<SessionQos | null>(null);
   const [lockTarget, setLockTarget] = useState<Cell | null>(null);
+  const [neighborFilter, setNeighborFilter] = useState<NeighborFilter>('ALL');
   const reading = useRef(false);
   const trafficReading = useRef(false);
   const qosReading = useRef(false);
@@ -226,8 +246,9 @@ const Network: React.FC = () => {
   }, [qosRat, readQos]);
   const attached = hasDataService(reg);
   const signal = data?.nr || data?.lte;
+  const dualRadio = Boolean(data?.nr && data?.lte && (data.nr.rsrp != null || data.lte.rsrp != null));
   const sinr = signal?.sinr10 != null ? signal.sinr10 / 10 : null;
-  const cells = data?.cells;
+  const cells = data?.cells || [];
   // 基带给出的运营商名优先；只在它与当前驻留 PLMN 一致时采用，避免显示切网前的旧名称。
   const sdkOperator = extra?.operator && (!extra.operator.plmn || extra.operator.plmn === reg?.plmn)
     ? operatorLabel(extra.operator) : '';
@@ -247,17 +268,19 @@ const Network: React.FC = () => {
   const peakUp = speedHistory.reduce((max, p) => Math.max(max, p.up), 0);
 
   const carriers = data?.carriers || [];
-  const nrPrimary=carriers.find(c=>c.rat==='NR'&&c.primary);
-  const primaryBeam=beams.data?.beams.find(b=>b.cc==='NR PCC');
-  const extraCCs=Array.from(new Set([...(beams.data?.beams||[]),...(beams.data?.rx||[])].map(b=>b.cc)))
-    .filter(cc=>cc!=='NR PCC'||!nrPrimary);
+  const activeCarriers = carriers.filter((c) => c.primary || c.state === 2);
+  const totalBwMhz = activeCarriers.reduce((sum, c) => sum + parseBwMhz(c.bw), 0);
+  const nrPrimary = carriers.find((c) => c.rat === 'NR' && c.primary);
+  const primaryBeam = beams.data?.beams.find((b) => b.cc === 'NR PCC');
+  const extraCCs = Array.from(new Set([...(beams.data?.beams || []), ...(beams.data?.rx || [])].map((b) => b.cc)))
+    .filter((cc) => cc !== 'NR PCC' || !nrPrimary);
   const serving = servingCarriers(data);
   const primaryCarrier = serving[0];
   const ta = servingTa(data, primaryCarrier);
   const primaryBand = primaryCarrier ? bandName(primaryCarrier.band, primaryCarrier.rat) : '—';
   const carrierSummary = describeCarriers(carriers);
-  const metrics = (values?: CarrierLink | null) =>
-    (values?.mcs != null ? [values.layers + ' 层', 'MCS ' + values.mcs, values.modulation].filter(Boolean).join(' · ') : values ? values.layers + ' 层' : '—');
+  const primaryPusch = primaryCarrier?.ul?.pusch_dbm ?? nrPrimary?.ul?.pusch_dbm;
+  const primaryCqi = data?.cqi?.nr ?? data?.cqi?.lte;
 
   // 会话 QoS 直接展示数据承载的 5QI/QCI，不再让用户跳到拨号页去看。
   const qosSessions = (qos?.ok ? qos.sessions || [] : []).filter((session) => session.classes.length);
@@ -268,6 +291,31 @@ const Network: React.FC = () => {
   const qosDetail = qosShown.length > 1
     ? qosShown.map((session) => `${session.apn || '默认 APN'} ${qos?.kind || ''} ${session.classes.join(' / ')}`.trim()).join(' · ')
     : '';
+
+  // 邻区制式统计、筛选与按 RSRP 强弱排序（当前主小区置顶）
+  const nrNeighborCount = cells.filter((c) => c.rat === 'NR').length;
+  const lteNeighborCount = cells.filter((c) => c.rat === 'LTE').length;
+  const filteredCells = useMemo(() => {
+    const list = neighborFilter === 'ALL' ? cells : cells.filter((c) => c.rat === neighborFilter);
+    return [...list].sort((a, b) => {
+      const aServing = lockMatch(a, serving) === 'matched' ? 1 : 0;
+      const bServing = lockMatch(b, serving) === 'matched' ? 1 : 0;
+      if (aServing !== bServing) return bServing - aServing;
+      const aVal = a.rsrp ?? -999;
+      const bVal = b.rsrp ?? -999;
+      return bVal - aVal;
+    });
+  }, [cells, neighborFilter, serving]);
+
+  const servingRsrp = signal?.rsrp ?? null;
+  const rfChips = [
+    { label: 'RSSI', value: signal?.rssi != null ? `${signal.rssi} dBm` : '—' },
+    { label: 'TA', value: ta != null ? String(ta) : !reg ? '—' : attached ? '未上报' : '未驻留', title: '定时提前量（基带原始值）' },
+    ...(data?.cqi?.nr != null ? [{ label: 'NR CQI', value: String(data.cqi.nr) }] : []),
+    ...(data?.cqi?.lte != null ? [{ label: 'LTE CQI', value: String(data.cqi.lte) }] : []),
+    ...(data?.cqi?.nr == null && data?.cqi?.lte == null ? [{ label: 'CQI', value: '—' }] : []),
+    ...(tdd ? [{ label: 'TDD', value: tdd }] : []),
+  ];
 
   return (
     <div className="page-stack">
@@ -281,7 +329,9 @@ const Network: React.FC = () => {
           {carriers.length > 0 ? (
             <span className="toolbar-pill">
               <IconLayers size="small" />
-              {carrierSummary} · 主频段 {primaryBand}
+              {carrierSummary}
+              {totalBwMhz > 0 ? ` · ${totalBwMhz} MHz` : ''}
+              {primaryBand !== '—' ? ` · 主 ${primaryBand}` : ''}
             </span>
           ) : null}
         </div>
@@ -310,13 +360,13 @@ const Network: React.FC = () => {
               {attached ? '已驻留' : '未驻留'}
             </Tag>
           }
-          hint={`${operator} · 主频段 ${primaryBand}${reg?.plmn ? ` · ${reg.plmn}` : ''}`}
+          hint={`${operator}${totalBwMhz > 0 ? ` · ${totalBwMhz} MHz` : ''} · 主频段 ${primaryBand}`}
           className="kpi-card"
         />
         <Metric
           tile
           size="md"
-          label="信号强度"
+          label="主小区信号"
           value={signal?.rsrp ?? '—'}
           unit={signal?.rsrp != null ? 'dBm' : undefined}
           tone={signalTone}
@@ -325,7 +375,7 @@ const Network: React.FC = () => {
               {qualityLabel}
             </Tag>
           }
-          hint={`SINR ${sinr != null ? `${sinr} dB` : '—'} · RSRQ ${signal?.rsrq != null ? `${signal.rsrq} dB` : '—'}`}
+          hint={`SINR ${sinr != null ? `${sinr} dB` : '—'} · RSRQ ${signal?.rsrq != null ? `${signal.rsrq} dB` : '—'}${primaryCqi != null ? ` · CQI ${primaryCqi}` : ''}`}
           className="kpi-card"
         />
         <Metric
@@ -336,7 +386,13 @@ const Network: React.FC = () => {
           value={speed.down.toFixed(2)}
           unit="Mbps"
           tone="down"
-          hint={speedHistory.length ? `峰值 ${peakDown.toFixed(2)} Mbps · 近 ${speedHistory.length} 次采样` : '等待采样'}
+          hint={
+            speedHistory.length
+              ? `峰值 ${peakDown.toFixed(2)} Mbps${data?.ambr?.net_dl ? ` · 签约 ${kbps(data.ambr.net_dl)}` : ''}`
+              : data?.ambr?.net_dl
+                ? `签约下行 ${kbps(data.ambr.net_dl)}`
+                : '等待采样'
+          }
           className="kpi-card kpi-card--down"
         />
         <Metric
@@ -347,17 +403,23 @@ const Network: React.FC = () => {
           value={speed.up.toFixed(2)}
           unit="Mbps"
           tone="up"
-          hint={speedHistory.length ? `峰值 ${peakUp.toFixed(2)} Mbps · 近 ${speedHistory.length} 次采样` : '等待采样'}
+          hint={
+            speedHistory.length
+              ? `峰值 ${peakUp.toFixed(2)} Mbps${primaryPusch != null ? ` · PUSCH ${primaryPusch} dBm` : ''}`
+              : primaryPusch != null
+                ? `发射功率 PUSCH ${primaryPusch} dBm`
+                : '等待采样'
+          }
           className="kpi-card kpi-card--up"
         />
       </div>
 
-      {/* Tier 2: 信号驾驶舱 + 实时速率趋势 */}
+      {/* Tier 2: 平衡双栏主驾驶舱（射频质量 vs 实时吞吐） */}
       <div className="bento-primary">
         <PageCard
           variant="hero"
-          title="信号质量与驻留参数"
-          hint="当前服务小区射频遥测与签约信息"
+          title="射频信号驾驶舱"
+          hint="服务小区主通道实测质量与时间趋势"
           extra={
             <Space spacing={6}>
               {primaryBand !== '—' ? <Tag color={TAG_COLOR.accent}>{primaryBand}</Tag> : null}
@@ -395,9 +457,35 @@ const Network: React.FC = () => {
             </div>
           </div>
 
+          <div className="rf-telemetry-strip">
+            {rfChips.map((chip) => (
+              <div className="rf-telemetry-chip" key={chip.label} title={chip.title}>
+                <span>{chip.label}</span>
+                <b>{chip.value}</b>
+              </div>
+            ))}
+          </div>
+
+          {dualRadio ? (
+            <div className="rf-dual-strip">
+              <div className="rf-dual-item">
+                <Tag size="small" color={ratTagColor('NR')}>NR</Tag>
+                <span>RSRP <b>{data?.nr?.rsrp ?? '—'}</b> dBm</span>
+                <span>SINR <b>{data?.nr?.sinr10 != null ? (data.nr.sinr10 / 10).toFixed(1) : '—'}</b> dB</span>
+                <span>RSRQ <b>{data?.nr?.rsrq ?? '—'}</b> dB</span>
+              </div>
+              <div className="rf-dual-item">
+                <Tag size="small" color={ratTagColor('LTE')}>LTE 锚点</Tag>
+                <span>RSRP <b>{data?.lte?.rsrp ?? '—'}</b> dBm</span>
+                <span>SINR <b>{data?.lte?.sinr10 != null ? (data.lte.sinr10 / 10).toFixed(1) : '—'}</b> dB</span>
+                <span>RSRQ <b>{data?.lte?.rsrq ?? '—'}</b> dB</span>
+              </div>
+            </div>
+          ) : null}
+
           <div className="chart-surface">
             <Sparkline
-              height={96}
+              height={112}
               minRange={6}
               independentScale
               empty="等待基带信号上报…"
@@ -418,51 +506,18 @@ const Network: React.FC = () => {
               ]}
             />
           </div>
-
-          <div className="card-divider" />
-
-          <Kv
-            columns={4}
-            dense
-            items={[
-              { label: '运营商', value: operator },
-              { label: 'PLMN', value: reg?.plmn || '—' },
-              { label: 'PCI', value: primaryCarrier?.pci ?? '—' },
-              { label: '频点 ARFCN', value: primaryCarrier?.arfcn ?? '—' },
-              { label: 'TAC', value: reg?.tac ?? '—' },
-              { label: '小区 ID', value: reg?.cell || '—' },
-              { label: '签约下行', value: kbps(data?.ambr?.net_dl) },
-              { label: '签约上行', value: kbps(data?.ambr?.net_ul) },
-              { label: 'RSSI', value: signal?.rssi != null ? `${signal.rssi} dBm` : '—' },
-              { label: '定时提前量 TA', value: ta != null
-                ? <span title="基带原始值，不能直接换算为米">{ta}</span>
-                : !reg ? '—' : attached ? '未上报' : '未驻留' },
-              { label: '拒绝原因', value: reg?.reject || '—' },
-              { label: '会话 QoS', value: qosValue },
-              ...(data?.cqi?.nr != null ? [{ label: 'NR CQI', value: data.cqi.nr }] : []),
-              ...(data?.cqi?.lte != null ? [{ label: 'LTE CQI', value: data.cqi.lte }] : []),
-              ...(extra ? [
-                { label: '网络授时', value: nitzLabel(extra.nitz) || '未上报' },
-                { label: '语音域注册', value: voiceReg },
-                { label: '服务域', value: extra.srv_domain === 1 ? 'CS + PS' : extra.srv_domain === 0 ? '仅 PS（数据）' : '—' },
-                { label: 'EN-DC 双连接', value: endc },
-              ] : []),
-            ]}
-          />
-          {qosDetail ? <p className="hint-line hint-line--tight">按活动承载：{qosDetail}</p> : null}
-          {tdd ? <p className="hint-line hint-line--tight">5G TDD 帧结构：{tdd}</p> : null}
         </PageCard>
 
         <PageCard
-          title="吞吐趋势与流量"
-          hint="按接口字节增量实时计算"
+          title="吞吐趋势与接口流量"
+          hint="按蜂窝接口字节增量实时计算"
           extra={traffic.iface ? <Tag color={TAG_COLOR.neutral}>{traffic.iface}</Tag> : null}
           bodyClassName="throughput-card-body"
         >
           <div className="chart-surface chart-surface--grow">
             <Sparkline
               fill
-              height={168}
+              height={176}
               minRange={0.5}
               empty="等待速率采样…"
               format={(v) => `${v.toFixed(2)} Mbps`}
@@ -481,73 +536,169 @@ const Network: React.FC = () => {
             items={[
               { label: '累计接收', value: bytes(traffic.rx) },
               { label: '累计发送', value: bytes(traffic.tx) },
+              { label: '签约下行 AMBR', value: kbps(data?.ambr?.net_dl) },
+              { label: '签约上行 AMBR', value: kbps(data?.ambr?.net_ul) },
               { label: '承载接口', value: traffic.iface || '—' },
-              { label: '链路速率', value: traffic.speed || '—' },
+              { label: '接口速率', value: traffic.speed || '—' },
             ]}
           />
         </PageCard>
       </div>
 
+      {/* Tier 3: 服务载波聚合（DL / UL 链路分层） */}
       <section className="page-section">
-        <SectionHeader title="服务载波" desc={!carriers.length && extraCCs.length ? '基带仅上报波束与接收链，未上报载波参数' : carrierSummary} />
+        <SectionHeader
+          title="服务载波聚合"
+          desc={
+            !carriers.length && extraCCs.length
+              ? '基带仅上报波束与接收链，未上报载波参数'
+              : `${carrierSummary}${totalBwMhz > 0 ? ` · 聚合总带宽 ${totalBwMhz} MHz` : ''}`
+          }
+        />
         <div className="carrier-grid">
-          {carriers.map((item, index) => (
-            <div className={`carrier-card${item.primary ? ' carrier-card--primary' : ''}`} key={`${item.rat}-${item.arfcn}-${item.pci}-${index}`}>
-              <div className="carrier-card-head">
-                <div className="carrier-band-group">
-                  <span className="carrier-band-code">{bandName(item.band, item.rat)}</span>
-                  <div className="carrier-band-meta">
-                    <span className="carrier-role">{item.primary ? '主载波 PCC' : '辅载波 SCC'}</span>
-                    <span className="carrier-specs">PCI {item.pci}{item.bw ? ` · ${item.bw} MHz` : ''}</span>
+          {carriers.map((item, index) => {
+            const stateLabel = item.primary ? '主载波' : item.state === 2 ? '已激活' : item.state === 1 ? '未激活' : '未上报';
+            const stateTone = item.primary ? 'accent' : item.state === 2 ? 'success' : 'neutral';
+            return (
+              <div className={`carrier-card${item.primary ? ' carrier-card--primary' : ''}`} key={`${item.rat}-${item.arfcn}-${item.pci}-${index}`}>
+                <div className="carrier-card-head">
+                  <div className="carrier-band-group">
+                    <span className="carrier-band-code">{bandName(item.band, item.rat)}</span>
+                    <div className="carrier-band-meta">
+                      <span className="carrier-role">
+                        {item.primary ? '主载波 PCC' : '辅载波 SCC'}
+                        <Tag size="small" color={TAG_COLOR[stateTone]}>{stateLabel}</Tag>
+                      </span>
+                      <span className="carrier-specs">
+                        ARFCN {item.arfcn || (item.rat === 'LTE' && item.arfcn === 0 ? 0 : '—')} · PCI {item.pci}{item.bw ? ` · ${item.bw} MHz` : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="service-actions">
+                    {!item.primary && Number.isInteger(item.arfcn) && item.arfcn >= (item.rat === 'LTE' ? 0 : 1) ? (
+                      <Button
+                        size="small"
+                        aria-label={`将 ${item.rat} ${item.arfcn} / PCI ${item.pci} 设为主小区`}
+                        icon={<IconLock size="small" aria-hidden="true" />}
+                        onClick={() => setLockTarget(
+                          cells.find((c) => c.rat === item.rat && c.arfcn === item.arfcn && c.pci === item.pci)
+                            ?? { rat: item.rat, arfcn: item.arfcn, pci: item.pci, cell: '0', tac: 0, rsrp: Number.NaN },
+                        )}
+                      >
+                        设为主小区
+                      </Button>
+                    ) : null}
+                    <Tag size="small" color={ratTagColor(item.rat)}>{item.rat}</Tag>
+                  </span>
+                </div>
+
+                <div className="carrier-link-grid">
+                  <div className="carrier-link-box">
+                    <div className="carrier-link-head">
+                      <span className="carrier-link-dir tone-down">下行 DL</span>
+                      <b className="carrier-link-rate">{item.dl?.kbytes_s != null ? kbps(item.dl.kbytes_s * 8) : '—'}</b>
+                    </div>
+                    <div className="carrier-link-meta">{formatModulation(item.dl)}</div>
+                  </div>
+                  <div className="carrier-link-box">
+                    <div className="carrier-link-head">
+                      <span className="carrier-link-dir tone-up">上行 UL</span>
+                      <b className="carrier-link-rate">{item.ul?.pusch_dbm != null ? `${item.ul.pusch_dbm} dBm` : '—'}</b>
+                    </div>
+                    <div className="carrier-link-meta">{formatModulation(item.ul)}</div>
                   </div>
                 </div>
-                <span className="service-actions">
-                  {!item.primary && Number.isInteger(item.arfcn) && item.arfcn >= (item.rat === 'LTE' ? 0 : 1) ? (
-                    <Button size="small" aria-label={`将 ${item.rat} ${item.arfcn} / PCI ${item.pci} 设为主小区`} icon={<IconLock size="small" aria-hidden="true" />} onClick={() => setLockTarget(
-                      cells?.find((c) => c.rat === item.rat && c.arfcn === item.arfcn && c.pci === item.pci)
-                        ?? { rat: item.rat, arfcn: item.arfcn, pci: item.pci, cell: '0', tac: 0, rsrp: Number.NaN })}>
-                      设为主小区
-                    </Button>
-                  ) : null}
-                  <Tag size="small" color={ratTagColor(item.rat)}>{item.rat}</Tag>
-                </span>
+
+                {item === nrPrimary && primaryBeam ? (
+                  <div className="carrier-beam-summary">
+                    <span>最佳波束 <b>{beamLabel(primaryBeam.id)}</b></span>
+                    <span>波束 RSRP <b>{beamPower(primaryBeam.power)}</b></span>
+                  </div>
+                ) : null}
+                {item === nrPrimary && <BeamDetails data={beams.data} cc="NR PCC" error={beams.error} />}
               </div>
-              <Kv dense columns={2} items={[
-                { label: '频点 ARFCN', value: item.arfcn || (item.rat === 'LTE' && item.arfcn === 0 ? 0 : '—') },
-                { label: '载波状态', value: item.primary ? '主载波' : item.state === 2 ? '已激活' : item.state === 1 ? '未激活' : '未上报' },
-                { label: '下行层数 / 调制', value: metrics(item.dl) },
-                { label: '上行层数 / 调制', value: metrics(item.ul) },
-                { label: '基带下行吞吐', value: item.dl?.kbytes_s != null ? kbps(item.dl.kbytes_s * 8) : '—' },
-                { label: '蜂窝上行 PUSCH', value: item.ul?.pusch_dbm != null ? `${item.ul.pusch_dbm} dBm` : '—' },
-                ...(item===nrPrimary ? [
-                  {label:'最佳波束',value:beamLabel(primaryBeam?.id)},
-                  {label:'波束 RSRP',value:beamPower(primaryBeam?.power)},
-                ] : []),
-              ]} />
-              {item===nrPrimary && <BeamDetails data={beams.data} cc="NR PCC" error={beams.error}/>}
-            </div>
-          ))}
+            );
+          })}
           {!carriers.length && !extraCCs.length ? <div className="empty-surface">基带未上报服务载波</div> : null}
-          {extraCCs.map(cc=>{
-            const b=beams.data?.beams.find(row=>row.cc===cc);
-            return <div className="carrier-card carrier-measurement" key={cc}>
-              <div className="carrier-card-head"><strong>{cc==='NR PCC'?'主载波 PCC':cc || '未标识载波'}</strong>
-                <Tag size="small" color={ratTagColor('NR')}>NR</Tag></div>
-              <Kv dense items={[{label:'最佳波束',value:beamLabel(b?.id)},{label:'波束 RSRP',value:beamPower(b?.power)}]} />
-              <BeamDetails data={beams.data} cc={cc} />
-            </div>;
+          {extraCCs.map((cc) => {
+            const b = beams.data?.beams.find((row) => row.cc === cc);
+            return (
+              <div className="carrier-card carrier-measurement" key={cc}>
+                <div className="carrier-card-head">
+                  <strong>{cc === 'NR PCC' ? '主载波 PCC' : cc || '未标识载波'}</strong>
+                  <Tag size="small" color={ratTagColor('NR')}>NR</Tag>
+                </div>
+                <Kv dense items={[{ label: '最佳波束', value: beamLabel(b?.id) }, { label: '波束 RSRP', value: beamPower(b?.power) }]} />
+                <BeamDetails data={beams.data} cc={cc} />
+              </div>
+            );
           })}
         </div>
       </section>
 
+      {/* Tier 4A: 驻留标识与核心网参数（按工程域三组呈现） */}
+      <section className="page-section">
+        <SectionHeader title="驻留标识与核心网参数" desc="小区注册身份、签约承载策略与网络域状态" />
+        <div className="rf-params-grid">
+          <PageCard title="小区标识" hint="当前主服务小区身份参数">
+            <Kv
+              layout="rows"
+              items={[
+                { label: '运营商', value: operator },
+                { label: 'PLMN', value: reg?.plmn || '—', copy: true },
+                { label: '物理小区 PCI', value: primaryCarrier?.pci ?? '—', copy: true },
+                { label: '频点 ARFCN', value: primaryCarrier?.arfcn ?? '—', copy: true },
+                { label: '跟踪区 TAC', value: reg?.tac ?? '—' },
+                { label: '小区 ID (Cell ID)', value: reg?.cell || '—', copy: true },
+              ]}
+            />
+          </PageCard>
+
+          <PageCard title="承载与签约策略" hint="会话 QoS 等级与网络速率上限">
+            <Kv
+              layout="rows"
+              items={[
+                { label: '会话 QoS', value: qosValue },
+                { label: '签约下行 AMBR', value: kbps(data?.ambr?.net_dl) },
+                { label: '签约上行 AMBR', value: kbps(data?.ambr?.net_ul) },
+                { label: 'EN-DC 双连接', value: endc },
+                ...(data?.ambr?.ims_dl ? [{ label: 'IMS 下行 AMBR', value: kbps(data.ambr.ims_dl) }] : []),
+                ...(data?.ambr?.ims_ul ? [{ label: 'IMS 上行 AMBR', value: kbps(data.ambr.ims_ul) }] : []),
+              ]}
+            />
+            {qosDetail ? <p className="hint-line">按活动承载：{qosDetail}</p> : null}
+          </PageCard>
+
+          <PageCard title="网络服务域" hint="语音域、服务域与基站授时">
+            <Kv
+              layout="rows"
+              items={[
+                { label: '语音域注册', value: voiceReg },
+                { label: '服务域', value: extra?.srv_domain === 1 ? 'CS + PS' : extra?.srv_domain === 0 ? '仅 PS（数据）' : '—' },
+                { label: '网络授时 NITZ', value: extra ? (nitzLabel(extra.nitz) || '未上报') : '—' },
+                { label: '拒绝原因', value: reg?.reject ? String(reg.reject) : '无' },
+                ...(tdd ? [{ label: '5G TDD 帧结构', value: tdd }] : []),
+              ]}
+            />
+          </PageCard>
+        </div>
+      </section>
+
+      {/* Tier 4B: 邻区监测（可筛选 + ΔRSRP 对比） */}
       <PageCard
         title="邻区监测"
-        hint={`共 ${cells?.length ?? 0} 个测量小区 · 点击任意一行可快速锁定`}
+        hint={`共 ${cells.length} 个测量小区（按主小区置顶、RSRP 强弱排序）· 点击行可快速锁定`}
         extra={
-          <span className="neighbor-hint-badge">
-            <IconLock size="small" />
-            点击行锁定小区
-          </span>
+          <SegmentedControl<NeighborFilter>
+            ariaLabel="按制式筛选邻区"
+            value={neighborFilter}
+            onChange={setNeighborFilter}
+            options={[
+              { value: 'ALL' as NeighborFilter, label: `全部 ${cells.length}` },
+              { value: 'NR' as NeighborFilter, label: `NR ${nrNeighborCount}` },
+              { value: 'LTE' as NeighborFilter, label: `LTE ${lteNeighborCount}` },
+            ]}
+          />
         }
       >
         <div className="neighbor-head">
@@ -557,16 +708,19 @@ const Network: React.FC = () => {
           <span>RSRP</span>
           <span>RSRQ</span>
           <span>SINR</span>
-          <span>小区 ID</span>
+          <span>小区 ID / 相对主小区</span>
           <span className="neighbor-head-bar">信号强度</span>
           <span className="neighbor-head-act" />
         </div>
         <div className="neighbor-list">
-          {(cells || []).map((item, index) => {
+          {filteredCells.map((item, index) => {
             const pct = rsrpPercent(item.rsrp);
             const tone = scoreTone(pct);
             const onServingCell = lockMatch(item, serving) === 'matched';
             const cellSinr = item.sinr10 != null ? item.sinr10 / 10 : null;
+            const deltaRsrp = !onServingCell && servingRsrp != null && item.rsrp != null
+              ? Math.round(item.rsrp - servingRsrp)
+              : null;
             return (
               <div
                 className={`neighbor-row${onServingCell ? ' is-serving' : ''}`}
@@ -583,24 +737,36 @@ const Network: React.FC = () => {
                 }}
               >
                 <span className={`neighbor-rat neighbor-rat--${item.rat.toLowerCase()}`}>{item.rat}</span>
-                <span className="neighbor-freq">{item.arfcn}</span>
-                <span className="neighbor-pci">{item.pci}</span>
+                <span className="neighbor-freq">
+                  <small className="neighbor-mobile-label">ARFCN</small>
+                  {item.arfcn}
+                </span>
+                <span className="neighbor-pci">
+                  <small className="neighbor-mobile-label">PCI</small>
+                  {item.pci}
+                </span>
                 <span className={`neighbor-rsrp ${toneClass(tone)}`}>
+                  <small className="neighbor-mobile-label">RSRP</small>
                   {item.rsrp ?? '—'}
                   {item.rsrp != null && <i>dBm</i>}
                 </span>
                 <span className={`neighbor-quality ${toneClass(rsrqTone(item.rsrq))}`}>
+                  <small className="neighbor-mobile-label">RSRQ</small>
                   {item.rsrq != null ? `${item.rsrq} dB` : '—'}
                 </span>
                 <span className={`neighbor-quality ${toneClass(sinrTone(cellSinr))}`}>
+                  <small className="neighbor-mobile-label">SINR</small>
                   {cellSinr != null ? `${cellSinr} dB` : '—'}
                 </span>
                 <span className="neighbor-cell">
+                  {onServingCell ? <em className="neighbor-serving-mark">主小区</em> : null}
+                  {deltaRsrp != null ? (
+                    <em className={`neighbor-delta${deltaRsrp > 0 ? ' is-stronger' : ''}`}>
+                      {deltaRsrp > 0 ? `+${deltaRsrp}` : deltaRsrp} dB
+                    </em>
+                  ) : null}
                   {item.cell && item.cell !== '0' ? (
-                    <>
-                      {onServingCell ? <em className="neighbor-serving-mark">主小区</em> : null}
-                      <b>{item.cell}</b>
-                    </>
+                    <b>{item.cell}</b>
                   ) : (
                     <i className="neighbor-cell-empty">未上报</i>
                   )}
@@ -621,9 +787,11 @@ const Network: React.FC = () => {
             );
           })}
         </div>
-        {!cells?.length ? (
+        {!filteredCells.length ? (
           <div className="empty-inline">
-            <Typography.Text type="tertiary">当前没有读取到邻区测量数据</Typography.Text>
+            <Typography.Text type="tertiary">
+              {cells.length ? `当前筛选（${neighborFilter}）下暂无邻区` : '当前没有读取到邻区测量数据'}
+            </Typography.Text>
           </div>
         ) : null}
       </PageCard>

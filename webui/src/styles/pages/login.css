@@ -8,7 +8,8 @@
   justify-content: center;
   padding: var(--space-6);
   background:
-    radial-gradient(900px 480px at 50% -8%, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 70%),
+    radial-gradient(920px 520px at 50% -10%, color-mix(in srgb, var(--color-accent) 11%, transparent), transparent 68%),
+    radial-gradient(640px 420px at 85% 110%, color-mix(in srgb, var(--color-series-up) 6%, transparent), transparent 72%),
     var(--color-bg);
 }
 
@@ -21,9 +22,13 @@
 .login-card.semi-card {
   width: 100%;
   max-width: 400px;
-  background: var(--color-surface);
+  background: var(--color-material-elevated);
+  backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-raised);
+  animation: material-arrive var(--duration-base) var(--ease-fluid);
 }
 
 .login-card .semi-card-body {
@@ -39,10 +44,21 @@
   text-align: center;
 }
 
+.login-brand-mark {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
 .login-brand-mark img {
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 44px;
+  height: 44px;
 }
 
 .login-brand-title {
@@ -72,4 +88,13 @@
 .rg-auth-form { display:grid; gap:var(--space-2); }
 .rg-auth-form label { font-size:var(--font-size-md); font-weight:var(--font-weight-semibold); color:var(--color-text-primary); }
 .rg-auth-form label:not(:first-child) { margin-top:var(--space-2); }
-.rg-login-error { margin:var(--space-2) 0 0; color:var(--color-danger); line-height:var(--line-height-normal); }
+.rg-login-error {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-danger) 24%, var(--color-border));
+  border-radius: var(--radius-md);
+}

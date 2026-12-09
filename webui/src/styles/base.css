@@ -12,6 +12,7 @@ body,
 
 html {
   background: var(--color-bg);
+  scroll-behavior: smooth;
   scrollbar-color: var(--color-border-strong) transparent;
 }
 
@@ -22,11 +23,22 @@ body {
   font-family: var(--font-family-sans);
   font-size: var(--font-size-md);
   line-height: var(--line-height-normal);
+  letter-spacing: var(--letter-spacing-normal);
+  font-optical-sizing: auto;
   color: var(--color-text-primary);
   background: var(--color-bg);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-theme) var(--ease-fluid), color var(--duration-theme) var(--ease-fluid);
+}
+
+button,
+a,
+[role="button"],
+[role="radio"] {
+  touch-action: manipulation;
 }
 
 body,
@@ -73,11 +85,17 @@ body[theme-mode="dark"] .login-card.semi-card {
 .semi-button {
   border-radius: var(--radius-md);
   font-weight: var(--font-weight-semibold);
+  transition: background-color var(--duration-fast) var(--ease-fluid), border-color var(--duration-fast) var(--ease-fluid), color var(--duration-fast) var(--ease-fluid), box-shadow var(--duration-fast) var(--ease-fluid), transform var(--duration-instant) var(--ease-fluid);
+}
+
+.semi-button:not(.semi-button-disabled):active {
+  transform: scale(0.97);
 }
 
 .semi-button-primary.semi-button-solid:not(.semi-button-disabled) {
   color: var(--color-text-on-solid);
   background: var(--color-accent);
+  box-shadow: var(--shadow-control);
 }
 
 .semi-button-primary.semi-button-solid:not(.semi-button-disabled):hover {
@@ -102,6 +120,13 @@ body[theme-mode="dark"] .login-card.semi-card {
 .semi-select,
 .semi-input-number .semi-input-wrapper {
   border-radius: var(--radius-md);
+  transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+}
+
+.semi-input-wrapper-focus,
+.semi-input-textarea-wrapper-focus,
+.semi-select-focus {
+  box-shadow: 0 0 0 var(--halo-sm) color-mix(in srgb, var(--color-focus-ring) 18%, transparent);
 }
 
 .semi-tag {
@@ -113,16 +138,86 @@ body[theme-mode="dark"] .login-card.semi-card {
   border-radius: var(--radius-lg);
 }
 
+.semi-modal-mask {
+  background: var(--color-overlay);
+  backdrop-filter: blur(var(--blur-scrim));
+  -webkit-backdrop-filter: blur(var(--blur-scrim));
+}
+
 .semi-modal-content {
+  background: var(--color-material-elevated);
+  backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
   border: 1px solid var(--color-border);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-raised);
+  animation: material-arrive var(--duration-base) var(--ease-fluid);
+}
+
+@keyframes material-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(var(--space-1-5));
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 .semi-popover-content,
 .semi-select-option-list-wrapper,
 .semi-tooltip-wrapper {
   border-radius: var(--radius-md);
+}
+
+.semi-popover-content,
+.semi-select-option-list-wrapper {
+  background: var(--color-material-elevated);
+  backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
+  box-shadow: var(--shadow-raised);
+}
+
+.semi-toast-content,
+.semi-notification-notice {
+  background: var(--color-material-elevated);
+  backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--blur-elevated)) saturate(var(--material-saturate));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-raised);
+}
+
+@keyframes page-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1-5));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-tertiary);
 }
 
 @media (max-width: 767px) {
@@ -137,8 +232,9 @@ body[theme-mode="dark"] .login-card.semi-card {
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important; /* token-exempt: 系统减弱动效时近似关闭动画 */
+    animation-duration: 0.01ms !important; /* token-exempt: 系统减弱动效时关闭位移动画与呼吸循环 */
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important; /* token-exempt: 同上 */
+    transition-property: opacity, background-color, border-color, color !important;
+    transition-duration: var(--duration-fast) !important;
   }
 }

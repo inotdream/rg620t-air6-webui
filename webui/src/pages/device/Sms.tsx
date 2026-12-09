@@ -18,6 +18,7 @@ import { getSession, ubus } from '@/services/deviceUbus';
 import { SMS_POLL_CHANGE_EVENT, useSmsEvents } from '@/modules/cellular/stream';
 import { decodeDeliver, mergeParts, readableTime, type InboxMessage } from '@/modules/sms/decode';
 import { TAG_COLOR } from '@/ui/tokens';
+import { CopyButton } from '@/ui/widgets';
 import SmsServices from '@/modules/cellular/SmsServices';
 import { useSdkAccess } from '@/modules/cellular/sdk';
 
@@ -456,32 +457,37 @@ const Sms: React.FC = () => {
                       </span>
                       <div className="sms-bubble">{message.content || '(无内容)'}</div>
                     </div>
-                    {canDelete && canRemove(message) && (
-                      selection === null ? (
-                        <Button
-                          className="sms-message-delete"
-                          size="small"
-                          type="tertiary"
-                          theme="borderless"
-                          icon={<IconDelete aria-hidden />}
-                          aria-label="删除这条短信"
-                          title="删除这条短信"
-                          disabled={busy}
-                          onClick={() => confirmDeletion([message])}
-                        />
-                      ) : (
-                        <Checkbox
-                          aria-label={'选择 ' + readableTime(message.time) + ' 的短信'}
-                          checked={selection.includes(message.index)}
-                          disabled={busy}
-                          onChange={(event) => {
-                            setSelection((items) => items && (event.target.checked
-                              ? [...items, message.index]
-                              : items.filter((index) => index !== message.index)));
-                          }}
-                        />
-                      )
-                    )}
+                    {selection === null ? (
+                      <div className="sms-message-actions">
+                        {message.content ? (
+                          <CopyButton text={message.content} label="复制短信内容" className="sms-message-copy" />
+                        ) : null}
+                        {canDelete && canRemove(message) ? (
+                          <Button
+                            className="sms-message-delete"
+                            size="small"
+                            type="tertiary"
+                            theme="borderless"
+                            icon={<IconDelete aria-hidden />}
+                            aria-label="删除这条短信"
+                            title="删除这条短信"
+                            disabled={busy}
+                            onClick={() => confirmDeletion([message])}
+                          />
+                        ) : null}
+                      </div>
+                    ) : canDelete && canRemove(message) ? (
+                      <Checkbox
+                        aria-label={'选择 ' + readableTime(message.time) + ' 的短信'}
+                        checked={selection.includes(message.index)}
+                        disabled={busy}
+                        onChange={(event) => {
+                          setSelection((items) => items && (event.target.checked
+                            ? [...items, message.index]
+                            : items.filter((index) => index !== message.index)));
+                        }}
+                      />
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -492,6 +498,15 @@ const Sms: React.FC = () => {
                   onChange={setDraft}
                   placeholder={`回复 ${current.number}…`}
                   autosize={{ minRows: 2, maxRows: 4 }}
+                  onKeyDown={async (event) => {
+                    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !sending && !deleting) {
+                      event.preventDefault();
+                      if (await send(current.number, draft)) {
+                        setDraft('');
+                        await load();
+                      }
+                    }
+                  }}
                 />
                 <Button
                   theme="solid"
@@ -510,7 +525,7 @@ const Sms: React.FC = () => {
                 </Button>
               </div>
               <div className="sms-composer-hint">
-                <span>{draft.length} 字 · 超过 70 个汉字由模组自动分片</span>
+                <span>{draft.length} 字 · 超过 70 个汉字由模组自动分片 · Ctrl/⌘+Enter 发送</span>
               </div>
             </>
           ) : (

@@ -8,51 +8,61 @@
    ===================================================================== */
 
 :root {
-  /* ---------- 颜色 · 表面与边框 ---------- */
-  --color-bg: #f4f6fa;
+  /* ---------- 颜色 · 表面与边框（Apple System Grouped Palette） ---------- */
+  --color-bg: #f2f2f7;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f8fafc;
-  --color-surface-muted: #eef2f7;
-  --color-border: #e4e8ef;
-  --color-border-strong: #cfd6e0;
-  --color-fill-hover: rgba(100, 116, 139, 0.07);
-  --color-overlay: rgba(15, 23, 42, 0.45);
+  --color-surface-subtle: #f7f7fa;
+  --color-surface-muted: #e5e5ea;
+  --color-border: rgba(60, 60, 67, 0.11);
+  --color-border-strong: rgba(60, 60, 67, 0.22);
+  --color-fill-hover: rgba(120, 120, 128, 0.08);
+  --color-overlay: rgba(0, 0, 0, 0.34);
+
+  /* ---------- 材质 · 半透明浮动层（Apple Materials & Depth） ---------- */
+  --color-material-chrome: rgba(248, 248, 250, 0.78);
+  --color-material-sider: rgba(245, 245, 247, 0.84);
+  --color-material-elevated: rgba(255, 255, 255, 0.88);
+  --color-material-edge: rgba(255, 255, 255, 0.86);
+  --blur-chrome: 24px;
+  --blur-elevated: 28px;
+  --blur-scrim: 8px;
+  --material-saturate: 190%;
 
   /* ---------- 颜色 · 文字 ---------- */
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-tertiary: #5b6b82;
+  --color-text-primary: #1d1d1f;
+  --color-text-secondary: #48484a;
+  --color-text-tertiary: #636366;
   --color-text-on-solid: #ffffff;
 
-  /* ---------- 颜色 · 品牌强调（实底白字 5.17:1） ---------- */
-  --color-accent: #2563eb;
-  --color-accent-hover: #1d4ed8;
-  --color-accent-active: #1e40af;
-  --color-accent-text: #1d4ed8;
-  --color-accent-tint: rgba(37, 99, 235, 0.07);
-  --color-accent-tint-strong: rgba(37, 99, 235, 0.12);
-  --color-accent-border: #93c5fd;
-  --color-accent-border-soft: #bfdbfe;
-  --color-focus-ring: #3b82f6;
+  /* ---------- 颜色 · 品牌强调（Apple Accessible Blue，实底白字 4.67:1） ---------- */
+  --color-accent: #0071e3;
+  --color-accent-hover: #0062c4;
+  --color-accent-active: #0053a6;
+  --color-accent-text: #0066cc;
+  --color-accent-tint: rgba(0, 113, 227, 0.09);
+  --color-accent-tint-strong: rgba(0, 113, 227, 0.15);
+  --color-accent-border: rgba(0, 113, 227, 0.42);
+  --color-accent-border-soft: rgba(0, 113, 227, 0.24);
+  --color-focus-ring: #0071e3;
 
-  /* ---------- 颜色 · 状态（文字用，对白底 ≥ 4.5:1） ---------- */
-  --color-success: #15803d;
-  --color-warning: #b45309;
-  --color-danger: #dc2626;
-  --color-info: #2563eb;
+  /* ---------- 颜色 · 状态（Apple Accessible System Colors，对白底 ≥ 4.5:1） ---------- */
+  --color-success: #1e823c;
+  --color-warning: #b25000;
+  --color-danger: #d70015;
+  --color-info: #0066cc;
   /* 危险实底按钮：两种主题都要白字可读，所以不跟随暗色提亮 */
-  --color-danger-solid: #dc2626;
-  --color-danger-solid-hover: #b91c1c;
+  --color-danger-solid: #d70015;
+  --color-danger-solid-hover: #b80012;
 
   /* ---------- 颜色 · 数据序列 ---------- */
-  --color-series-down: #2563eb;
-  --color-series-up: #7c3aed;
-  --color-rat-nr: #2563eb;
-  --color-rat-lte: #4f46e5;
+  --color-series-down: #0071e3;
+  --color-series-up: #8944ab;
+  --color-rat-nr: #0071e3;
+  --color-rat-lte: #5856d6;
 
   /* ---------- 字体 ---------- */
-  --font-family-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+  --font-family-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC",
+    "Hiragino Sans GB", "Helvetica Neue", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-family-mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
 
   /* 字号阶梯：标签 xs → 次要 sm → 正文 md → 卡片标题 lg → 页面标题 xl → 数值 2xl~5xl */
@@ -77,8 +87,11 @@
   --line-height-normal: 1.5;
   --line-height-relaxed: 1.65;
 
+  --letter-spacing-display: -0.028em;
   --letter-spacing-tight: -0.02em;
-  --letter-spacing-snug: -0.01em;
+  --letter-spacing-snug: -0.012em;
+  --letter-spacing-normal: 0;
+  --letter-spacing-micro: 0.012em;
   --letter-spacing-wide: 0.04em;
   --letter-spacing-wider: 0.12em;
 
@@ -95,37 +108,43 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  /* ---------- 圆角 ---------- */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
-  --radius-2xl: 16px;
+  /* ---------- 圆角（Apple Continuous Radii） ---------- */
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
   --radius-full: 999px;
 
   /* ---------- 阴影（只声明一种高度：卡片用边框 + card 阴影，浮层用 raised） ---------- */
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-control: 0 1px 2px rgba(15, 23, 42, 0.1);
-  --shadow-raised: 0 12px 32px -8px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
-  --shadow-drawer: 12px 0 32px rgba(2, 6, 23, 0.28);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 2px 8px rgba(0, 0, 0, 0.02);
+  --shadow-card-hover: 0 8px 24px -8px rgba(0, 0, 0, 0.09), 0 2px 6px rgba(0, 0, 0, 0.03);
+  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.09), 0 0.5px 1px rgba(0, 0, 0, 0.06);
+  --shadow-chrome: 0 1px 0 rgba(0, 0, 0, 0.06), 0 10px 28px -16px rgba(0, 0, 0, 0.12), inset 0 1px 0 var(--color-material-edge);
+  --shadow-raised: 0 20px 48px -12px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.05), inset 0 1px 0 var(--color-material-edge);
+  --shadow-drawer: 20px 0 48px rgba(0, 0, 0, 0.22);
   /* 状态点外圈光晕宽度：box-shadow: 0 0 0 var(--halo-sm) color-mix(...) */
   --halo-sm: 3px;
   --halo-md: 4px;
 
   /* ---------- 动效 ---------- */
-  --duration-instant: 80ms;
-  --duration-fast: 150ms;
-  --duration-base: 220ms;
-  --duration-slow: 400ms;
+  --duration-instant: 90ms;
+  --duration-fast: 160ms;
+  --duration-base: 260ms;
+  --duration-slow: 420ms;
+  --duration-theme: 280ms;
   /* 循环动画：环境呼吸（实时标记）与告警闪烁（来电） */
   --duration-pulse: 2.4s;
   --duration-alert: 1s;
   --ease-standard: ease;
   --ease-in-out: ease-in-out;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-soft: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* ---------- 层级 ---------- */
+  --z-base: 0;
   --z-section-sticky: 1;
   --z-header: 30;
   --z-scrim: 35;
@@ -160,44 +179,76 @@
   }
 }
 
-/* ---------- 暗色主题：只覆盖颜色与阴影 ---------- */
+/* ---------- 暗色主题：Apple Elevated Dark Surfaces（只覆盖颜色与阴影） ---------- */
 body[theme-mode="dark"] {
-  --color-bg: #0b0f17;
-  --color-surface: #121826;
-  --color-surface-subtle: #161d2c;
-  --color-surface-muted: #1e2738;
-  --color-border: rgba(148, 163, 184, 0.14);
-  --color-border-strong: rgba(148, 163, 184, 0.28);
-  --color-fill-hover: rgba(148, 163, 184, 0.08);
-  --color-overlay: rgba(2, 6, 23, 0.7);
+  --color-bg: #0d0d10;
+  --color-surface: #1c1c1e;
+  --color-surface-subtle: #242426;
+  --color-surface-muted: #2c2c2e;
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-border-strong: rgba(255, 255, 255, 0.18);
+  --color-fill-hover: rgba(255, 255, 255, 0.07);
+  --color-overlay: rgba(0, 0, 0, 0.58);
 
-  --color-text-primary: #e7ecf3;
-  --color-text-secondary: #b4bfcf;
-  --color-text-tertiary: #8a97ab;
+  --color-material-chrome: rgba(22, 22, 24, 0.78);
+  --color-material-sider: rgba(20, 20, 22, 0.86);
+  --color-material-elevated: rgba(30, 30, 34, 0.88);
+  --color-material-edge: rgba(255, 255, 255, 0.1);
 
-  --color-accent: #2563eb;
-  --color-accent-hover: #3b82f6;
-  --color-accent-active: #1d4ed8;
-  --color-accent-text: #93c5fd;
-  --color-accent-tint: rgba(59, 130, 246, 0.12);
-  --color-accent-tint-strong: rgba(59, 130, 246, 0.2);
-  --color-accent-border: rgba(96, 165, 250, 0.48);
-  --color-accent-border-soft: rgba(96, 165, 250, 0.32);
-  --color-focus-ring: #60a5fa;
+  --color-text-primary: #f5f5f7;
+  --color-text-secondary: #aeaeb2;
+  --color-text-tertiary: #8e8e93;
 
-  --color-success: #3ecf8e;
-  --color-warning: #fbbf24;
-  --color-danger: #f87171;
-  --color-info: #60a5fa;
+  --color-accent: #0071e3;
+  --color-accent-hover: #1a82ec;
+  --color-accent-active: #0062c4;
+  --color-accent-text: #409cff;
+  --color-accent-tint: rgba(10, 132, 255, 0.14);
+  --color-accent-tint-strong: rgba(10, 132, 255, 0.22);
+  --color-accent-border: rgba(64, 156, 255, 0.45);
+  --color-accent-border-soft: rgba(64, 156, 255, 0.28);
+  --color-focus-ring: #409cff;
 
-  --color-series-down: #60a5fa;
-  --color-series-up: #a78bfa;
-  --color-rat-nr: #60a5fa;
-  --color-rat-lte: #818cf8;
+  --color-success: #30d158;
+  --color-warning: #ff9f0a;
+  --color-danger: #ff453a;
+  --color-info: #409cff;
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-raised: 0 16px 40px -8px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(148, 163, 184, 0.12);
+  --color-series-down: #409cff;
+  --color-series-up: #bf5af2;
+  --color-rat-nr: #409cff;
+  --color-rat-lte: #7d7aff;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-card-hover: 0 10px 26px -8px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-chrome: 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 28px -14px rgba(0, 0, 0, 0.52), inset 0 1px 0 var(--color-material-edge);
+  --shadow-raised: 0 20px 48px -8px rgba(0, 0, 0, 0.64), 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 var(--color-material-edge);
+}
+
+/* ---------- 无障碍：降低透明度（半透明材质自动回退为实底） ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  body[theme-mode="dark"] {
+    --color-material-chrome: var(--color-surface);
+    --color-material-sider: var(--color-surface);
+    --color-material-elevated: var(--color-surface);
+    --blur-chrome: 0px;
+    --blur-elevated: 0px;
+    --blur-scrim: 0px;
+    --material-saturate: 100%;
+  }
+}
+
+/* ---------- 无障碍：增强对比度（清晰边框与实底材质） ---------- */
+@media (prefers-contrast: more) {
+  :root,
+  body[theme-mode="dark"] {
+    --color-border: var(--color-border-strong);
+    --color-material-chrome: var(--color-surface);
+    --color-material-sider: var(--color-surface);
+    --color-material-elevated: var(--color-surface);
+  }
 }
 
 /* ---------- Semi Design 桥接：让 Semi 组件消费同一套 token ---------- */
